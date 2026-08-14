@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Mi Chat IA</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#6366f1"
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+
+<body class="bg-gray-100 h-screen">
+
+    <div class="flex flex-col h-screen max-w-5xl mx-auto bg-white shadow-xl">
+
+        <!-- HEADER -->
+        <header class="bg-gray-900 text-white px-6 py-4 flex items-center justify-between">
+
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-500 rounded-full flex items-center justify-center text-xl">
+                    🤖
+                </div>
+
+                <div>
+                    <h1 class="font-bold text-lg">
+                        Mi Chat IA
+                    </h1>
+
+                    <p class="text-xs text-gray-400">
+                        Asistente inteligente
+                    </p>
+                </div>
+            </div>
+
+            <button
+                onclick="nuevoChat()"
+                class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-sm transition"
+            >
+                Nuevo chat
+            </button>
+
+        </header>
+
+
+        <!-- MENSAJES -->
+        <main
+            id="chat"
+            class="flex-1 overflow-y-auto p-4 md:p-6 space-y-5 bg-gray-50"
+        >
+
+            <!-- MENSAJE INICIAL -->
+            <div class="flex items-start gap-3">
+
+                <div class="w-9 h-9 bg-indigo-500 text-white rounded-full flex items-center justify-center flex-shrink-0">
+                    🤖
+                </div>
+
+                <div class="bg-white border border-gray-200 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm max-w-[85%] md:max-w-[70%]">
+
+                    <p class="text-gray-700">
+                        ¡Hola! 👋 Soy tu asistente de IA.
+                        ¿En qué puedo ayudarte?
+                    </p>
+
+                </div>
+
+            </div>
+
+        </main>
+
+
+        <!-- INPUT -->
+        <footer class="border-t bg-white p-4">
+
+            <form
+                id="formChat"
+                class="flex items-end gap-3"
+            >
+
+                <div class="flex-1 relative">
+
+                    <textarea
+                        id="mensaje"
+                        rows="1"
+                        placeholder="Escribe tu mensaje..."
+                        class="w-full resize-none rounded-2xl border border-gray-300 px-4 py-3 pr-12 outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                    ></textarea>
+
+                </div>
+
+                <button
+                    id="btnEnviar"
+                    type="submit"
+                    class="bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-400 text-white font-semibold px-5 py-3 rounded-2xl transition"
+                >
+                    <span id="textoBoton">Enviar</span>
+                </button>
+
+            </form>
+
+            <p class="text-center text-xs text-gray-400 mt-2">
+                Mi Chat IA puede cometer errores. Verifica la información importante.
+            </p>
+
+        </footer>
+
+    </div>
+
+
+    <script>
+
+        const form = document.getElementById("formChat");
+        const input = document.getElementById("mensaje");
+        const chat = document.getElementById("chat");
+        const btnEnviar = document.getElementById("btnEnviar");
+        const textoBoton = document.getElementById("textoBoton");
+
+
+        // Enviar mensaje
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const mensaje = input.value.trim();
+
+            if (!mensaje) {
+                return;
+            }
+
+
+            // Mostrar mensaje del usuario
+            agregarMensaje(mensaje, "usuario");
+
+
+            // Limpiar input
+            input.value = "";
+
+            input.style.height = "auto";
+
+
+            // Desactivar botón
+            btnEnviar.disabled = true;
+            textoBoton.textContent = "Pensando...";
+
+
+            // Mostrar indicador de escritura
+            const loadingId = mostrarLoading();
+
+
+            try {
+
+                const respuesta = await fetch("/chat", {
+
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        mensaje: mensaje
+                    })
+
+                });
+
+
+                if (!respuesta.ok) {
+                    throw new Error("Error en el servidor");
+                }
+
+
+                const data = await respuesta.json();
+
+
+                // Eliminar loading
+                eliminarLoading(loadingId);
+
+
+                // Mostrar respuesta de IA
+                agregarMensaje(data.response, "ia");
+
+
+            } catch (error) {
+
+                console.error(error);
+
+                eliminarLoading(loadingId);
+
+                agregarMensaje(
+                    "❌ Ocurrió un error al comunicarnos con el servidor.",
+                    "ia"
+                );
+
+            }
+
+
+            // Activar botón
+            btnEnviar.disabled = false;
+            textoBoton.textContent = "Enviar";
+
+            input.focus();
+
+        });
+
+
+        // Agregar mensaje al chat
+        function agregarMensaje(texto, tipo) {
+
+            const contenedor = document.createElement("div");
+
+
+            if (tipo === "usuario") {
+
+                contenedor.className = "flex items-start justify-end gap-3";
+
+                contenedor.innerHTML = `
+
+                    <div class="bg-indigo-600 text-white rounded-2xl rounded-tr-none px-4 py-3 shadow-sm max-w-[85%] md:max-w-[70%]">
+                        <p class="whitespace-pre-wrap">${escapeHTML(texto)}</p>
+                    </div>
+
+                    <div class="w-9 h-9 bg-gray-700 text-white rounded-full flex items-center justify-center flex-shrink-0">
+                        👤
+                    </div>
+
+                `;
+
+            } else {
+
+                contenedor.className = "flex items-start gap-3";
+
+                contenedor.innerHTML = `
+
+                    <div class="w-9 h-9 bg-indigo-500 text-white rounded-full flex items-center justify-center flex-shrink-0">
+                        🤖
+                    </div>
+
+                    <div class="bg-white border border-gray-200 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm max-w-[85%] md:max-w-[70%]">
+                        <p class="text-gray-700 whitespace-pre-wrap">${escapeHTML(texto)}</p>
+                    </div>
+
+                `;
+
+            }
+
+
+            chat.appendChild(contenedor);
+
+
+            // Scroll automático
+            chat.scrollTop = chat.scrollHeight;
+
+        }
+
+
+        // Loading
+        function mostrarLoading() {
+
+            const id = "loading-" + Date.now();
+
+            const contenedor = document.createElement("div");
+
+            contenedor.id = id;
+
+            contenedor.className = "flex items-start gap-3";
+
+            contenedor.innerHTML = `
+
+                <div class="w-9 h-9 bg-indigo-500 text-white rounded-full flex items-center justify-center flex-shrink-0">
+                    🤖
+                </div>
+
+                <div class="bg-white border border-gray-200 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm">
+
+                    <div class="flex gap-1">
+
+                        <span class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></span>
+
+                        <span
+                            class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+                            style="animation-delay: 0.15s"
+                        ></span>
+
+                        <span
+                            class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+                            style="animation-delay: 0.3s"
+                        ></span>
+
+                    </div>
+
+                </div>
+
+            `;
+
+            chat.appendChild(contenedor);
+
+            chat.scrollTop = chat.scrollHeight;
+
+            return id;
+
+        }
+
+
+        // Eliminar loading
+        function eliminarLoading(id) {
+
+            const elemento = document.getElementById(id);
+
+            if (elemento) {
+                elemento.remove();
+            }
+
+        }
+
+
+        // Nuevo chat
+        function nuevoChat() {
+
+            chat.innerHTML = `
+
+                <div class="flex items-start gap-3">
+
+                    <div class="w-9 h-9 bg-indigo-500 text-white rounded-full flex items-center justify-center flex-shrink-0">
+                        🤖
+                    </div>
+
+                    <div class="bg-white border border-gray-200 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm max-w-[85%] md:max-w-[70%]">
+
+                        <p class="text-gray-700">
+                            ¡Hola! 👋 Soy tu asistente de IA.
+                            ¿En qué puedo ayudarte?
+                        </p>
+
+                    </div>
+
+                </div>
+
+            `;
+
+            input.focus();
+
+        }
+
+
+        // Evitar HTML/JavaScript inyectado
+        function escapeHTML(texto) {
+
+            const div = document.createElement("div");
+
+            div.textContent = texto;
+
+            return div.innerHTML;
+
+        }
+
+
+        // Enter para enviar
+        // Shift + Enter = nueva línea
+        input.addEventListener("keydown", function(event) {
+
+            if (event.key === "Enter" && !event.shiftKey) {
+
+                event.preventDefault();
+
+                form.requestSubmit();
+
+            }
+
+        });
+
+
+        // Ajustar altura del textarea
+        input.addEventListener("input", function() {
+
+            this.style.height = "auto";
+
+            this.style.height = Math.min(this.scrollHeight, 150) + "px";
+
+        });
+
+    </script>
+
+</body>
+</html>
+
